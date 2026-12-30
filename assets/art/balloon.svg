@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 136" ><defs>
+  <linearGradient id="silk1"><stop stop-color="#ff9842"/><stop offset=".38" stop-color="#ff7129"/><stop offset="1" stop-color="#e84222"/></linearGradient>
+  <radialGradient id="silk1a" cx=".27" cy=".25" r=".79"><stop stop-color="#ffec9a" stop-opacity=".59"/><stop offset=".54" stop-color="#ff9e55" stop-opacity=".03"/><stop offset=".86" stop-color="#9c2a0a" stop-opacity=".18"/><stop offset="1" stop-color="#862830" stop-opacity=".36"/></radialGradient>
+  </defs>
+  <g fill="none" stroke="#875140" stroke-width="1.5"><path d="M37 104L44 124M63 104L56 124M49 106V125"/></g>
+  <path d="M41 122H59L57 132Q50 135 43 132Z" fill="#9f5342"/><rect x="40" y="120" width="20" height="4" rx="1.5" fill="#f5a24a"/>
+  <path d="M50 3C21 3 3 23 3 47C3 72 24 91 39 108L61 108C76 91 97 72 97 47C97 23 79 3 50 3Z" fill="url(#silk1)"/>
+  <g fill="#fff7d9"><path d="M50 3C8 12 -5 45 40 108H45C21 43 29 16 50 3Z"/><path d="M50 3C92 12 105 45 60 108H55C79 43 71 16 50 3Z"/></g>
+  <path d="M50 3C21 3 3 23 3 47C3 72 24 91 39 108L61 108C76 91 97 72 97 47C97 23 79 3 50 3Z" fill="url(#silk1a)"/>
+  <path d="M50 3Q34 35 48 108M50 3Q66 35 52 108M4 52Q50 63 96 52" stroke="#b94828" stroke-width=".7" fill="none" opacity=".24"/>
+  <path d="M36 104Q50 107 64 104L60 111H40Z" fill="#a85437"/><path d="M38 105Q50 107 62 105" fill="none" stroke="#ffbf5d" stroke-width="2"/></svg>

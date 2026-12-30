@@ -118,7 +118,8 @@ void main() {
       await hit(t, 'Punch out');
       expect(find.text('Punched out'), findsNWidgets(2));
       expect(data.events.length, 4);
-      await hit(t, 'Undo');
+      expect(find.text('Daily timecard'), findsOneWidget);
+      await hit(t, 'Undo punch out');
       expect(data.events.length, 3);
       await hit(t, 'Week');
       expect(find.text('Monday'), findsOneWidget);

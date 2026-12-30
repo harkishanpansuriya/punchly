@@ -85,10 +85,7 @@ class WeekView extends StatelessWidget {
                     height: 175,
                     width: double.infinity,
                     clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: const Color(0xfff4f8fb),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
+                    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(11)),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,7 +111,7 @@ class WeekView extends StatelessWidget {
                       style: type(
                         13,
                         weight: current ? 740 : 500,
-                        color: current ? const Color(0xff247359) : hint,
+                        color: current ? (isNight ? const Color(0xff86f1ca) : const Color(0xff247359)) : hint,
                       ),
                     ),
                   ),
@@ -129,10 +126,7 @@ class WeekView extends StatelessWidget {
         child: Container(
           height: 49,
           padding: const EdgeInsets.symmetric(horizontal: 9),
-          decoration: BoxDecoration(
-            color: current ? const Color(0xffeff9ff) : null,
-            borderRadius: BorderRadius.circular(14),
-          ),
+          decoration: BoxDecoration(color: current ? card : null, borderRadius: BorderRadius.circular(14)),
           child: Row(
             children: [
               Container(
@@ -140,17 +134,14 @@ class WeekView extends StatelessWidget {
                 height: 31,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: current ? const Color(0xffd2eaff) : mist,
+                  color: current ? (isNight ? const Color(0xff283e61) : const Color(0xffd2eaff)) : mist,
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Text('${date.day}', style: type(14, weight: 680)),
               ),
               const SizedBox(width: 11),
               Expanded(child: Text(name, style: type(15, weight: 600))),
-              if (d.worked >= goal) ...[
-                glyph('circle-check', 17, const Color(0xff379471)),
-                const SizedBox(width: 10),
-              ],
+              if (d.worked >= goal) ...[glyph('circle-check', 17, const Color(0xff379471)), const SizedBox(width: 10)],
               Text(d.ev.isNotEmpty ? hm(d.worked) : '—', style: type(15, color: muted)),
               const SizedBox(width: 11),
               glyph('chevron-right', 16, hint),
@@ -204,7 +195,7 @@ class WeekView extends StatelessWidget {
             ),
           ),
         ),
-        const Divider(height: 1, color: line),
+        Divider(height: 1, color: line),
         const SizedBox(height: 7),
         for (int i = 0; i < 7; i++) day(i, false),
       ],

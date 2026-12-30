@@ -3,13 +3,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:media_store_plus/media_store_plus.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../theme/daylight.dart';
 import '../utils/report.dart';
 import '../utils/time_format.dart';
-import '../data/backup_service.dart';
+import '../data/downloads.dart';
 import 'controls.dart';
 
 /// Only aggregate information is painted into the export boundary.
@@ -35,17 +33,9 @@ class _SummarySheetState extends State<SummarySheet> {
       image.dispose();
       if (data == null) throw const FileSystemException();
       final bytes = data.buffer.asUint8List();
-      final temp = await getTemporaryDirectory();
       final period = widget.report.week ? 'week' : 'month';
       final name = 'Punchly-$period-${dayKey(widget.report.start)}-${DateTime.now().millisecondsSinceEpoch}.png';
-      final file = await File('${temp.path}/$name').writeAsBytes(bytes, flush: true);
-      await initAutoBackup();
-      final saved = await MediaStore().saveFile(
-        tempFilePath: file.path,
-        dirType: DirType.download,
-        dirName: DirName.download,
-      );
-      if (saved == null) throw const FileSystemException();
+      await saveToDownloads(name, bytes);
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);
@@ -112,7 +102,7 @@ class SummaryArt extends StatelessWidget {
       String text, {
       double spacing = -1,
       int weight = 700,
-      Color color = ink,
+      Color color = const Color(0xff30445b),
     }) => Positioned(
       left: x,
       top: baseline - size,
@@ -146,22 +136,29 @@ class SummaryArt extends StatelessWidget {
         ),
         child: Stack(
           children: [
+            Positioned(
+              left: 0,
+              bottom: 0,
+              width: 1080,
+              height: 676,
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black],
+                  stops: [.35, .75],
+                ).createShader(rect),
+                child: Image.asset('assets/art/valley.jpg', fit: BoxFit.fill),
+              ),
+            ),
             Positioned(left: 82, top: 82, child: SvgPicture.asset('assets/art/sun.svg', width: 71)),
             label(173, 142, 67, 'Punchly', spacing: -4, weight: 800, color: const Color(0xff344e69)),
             label(88, 298, 55, report.title),
             label(85, 474, 154, hm(report.work), spacing: -5, weight: 730),
             label(90, 545, 43, 'Hours worked', weight: 500, color: const Color(0xff516d84)),
             label(89, 690, 43, '${report.count} workdays   ·   ${hm(report.breaks)} on break'),
-            Positioned(
-              left: 860,
-              top: 186,
-              child: SvgPicture.asset('assets/art/share-balloon.svg', width: 120, height: 162),
-            ),
-            Positioned(
-              left: 0,
-              bottom: 0,
-              child: SvgPicture.asset('assets/art/vista.svg', width: 1080, height: 313, fit: BoxFit.fill),
-            ),
+            Positioned(left: 860, top: 186, child: SvgPicture.asset('assets/art/balloon.svg', width: 120, height: 163)),
           ],
         ),
       ),

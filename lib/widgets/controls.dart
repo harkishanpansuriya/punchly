@@ -15,12 +15,12 @@ extension StampUI on PunchType {
   Tone get tone => [Tone.mint, Tone.peach, Tone.blue, Tone.lilac][index];
 }
 
-Widget glyph(String name, [double size = 21, Color color = ink]) => SvgPicture.asset(
+Widget glyph(String name, [double size = 21, Color? color]) => SvgPicture.asset(
   'assets/art/icons/$name.svg',
   width: size,
   height: size,
   excludeFromSemantics: true,
-  colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+  colorFilter: ColorFilter.mode(color ?? ink, BlendMode.srcIn),
 );
 
 class Brand extends StatelessWidget {
@@ -31,10 +31,7 @@ class Brand extends StatelessWidget {
     children: [
       SvgPicture.asset('assets/art/sun.svg', width: 33, height: 33),
       const SizedBox(width: 6),
-      Text(
-        'Punchly',
-        style: type(26, weight: 800, display: true, height: 1, color: SkyScope.ink(context, ink)),
-      ),
+      Text('Punchly', style: type(26, weight: 800, display: true, height: 1, color: SkyScope.ink(context, ink))),
     ],
   );
 }
@@ -87,7 +84,7 @@ Widget round(
   VoidCallback? tap, {
   double size = 42,
   Color? fill,
-  Color color = muted,
+  Color? color,
   double? iconSize,
 }) => Press(
   label: label,
@@ -97,10 +94,10 @@ Widget round(
     height: size,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: fill ?? (size <= 36 ? mist : const Color(0xbaffffff)),
+      color: fill ?? (size <= 36 ? mist : (isNight ? const Color(0x18ffffff) : const Color(0xbaffffff))),
       shape: BoxShape.circle,
     ),
-    child: glyph(icon, iconSize ?? (size <= 36 ? 17 : 21), color),
+    child: glyph(icon, iconSize ?? (size <= 36 ? 17 : 21), color ?? muted),
   ),
 );
 
@@ -120,38 +117,40 @@ Widget chipIcon(String icon, Tone tone, {bool circle = false, double size = 38})
   ),
 );
 
-Widget action(String label, VoidCallback? tap, {String? icon, Tone tone = Tone.apricot, bool compact = false}) =>
-    Press(
-      onTap: tap,
-      child: Container(
-        width: double.infinity,
-        height: compact ? 49 : 55,
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        decoration: BoxDecoration(
-          color: tone.background,
-          gradient: tone == Tone.apricot
-              ? const LinearGradient(
-                  begin: Alignment(-1, -.36),
-                  end: Alignment(1, .36),
-                  colors: [Color(0xffffdfa8), Color(0xffffc59e)],
-                )
-              : null,
-          border: tone == Tone.plain ? Border.all(color: const Color(0xffdce6ed), width: 1.5) : null,
-          borderRadius: BorderRadius.circular(19),
-        ),
-        alignment: Alignment.center,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[glyph(icon, 20, tone.foreground), const SizedBox(width: 9)],
-              Text(label, style: type(compact ? 15 : 16.5, weight: 730, color: tone.foreground, spacing: -.3)),
-            ],
-          ),
-        ),
+Widget action(String label, VoidCallback? tap, {String? icon, Tone tone = Tone.apricot, bool compact = false}) => Press(
+  onTap: tap,
+  child: Container(
+    width: double.infinity,
+    height: compact ? 49 : 56,
+    padding: const EdgeInsets.symmetric(horizontal: 9),
+    decoration: BoxDecoration(
+      color: tone.background,
+      gradient: tone == Tone.apricot
+          ? const LinearGradient(
+              begin: Alignment(-1, -.47),
+              end: Alignment(1, .47),
+              colors: [Color(0xffff7626), Color(0xfff54b19)],
+            )
+          : null,
+      border: tone == Tone.plain ? Border.all(color: cardLine, width: 1.5) : null,
+      boxShadow: tone == Tone.apricot
+          ? const [BoxShadow(color: Color(0x44ed4d20), offset: Offset(0, 6), blurRadius: 14, spreadRadius: -5)]
+          : null,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    alignment: Alignment.center,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[glyph(icon, 20, tone.foreground), const SizedBox(width: 9)],
+          Text(label, style: type(compact ? 15 : 16.5, weight: 730, color: tone.foreground, spacing: -.3)),
+        ],
       ),
-    );
+    ),
+  ),
+);
 
 Widget pair(Widget a, Widget b) => Row(
   children: [
@@ -161,17 +160,21 @@ Widget pair(Widget a, Widget b) => Row(
   ],
 );
 Widget linkButton(String title, VoidCallback? tap, {String? icon, bool danger = false}) {
-  final c = danger ? Tone.rose.foreground : muted;
+  final c = danger ? (isNight ? const Color(0xffffa696) : Tone.rose.foreground) : muted;
   return Press(
     onTap: tap,
     child: SizedBox(
       height: 42,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (icon != null) ...[glyph(icon, 17, c), const SizedBox(width: 7)],
-          Text(title, style: type(16, color: c, weight: 640)),
-        ],
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[glyph(icon, 17, c), const SizedBox(width: 7)],
+            Text(title, style: type(16, color: c, weight: 640)),
+          ],
+        ),
       ),
     ),
   );
@@ -197,12 +200,12 @@ void tell(BuildContext context, String message, {VoidCallback? undo, bool error 
   );
 }
 
-Widget paper(Widget child, {double radius = 27, EdgeInsets padding = const EdgeInsets.fromLTRB(22, 21, 22, 17)}) =>
+Widget paper(Widget child, {double radius = 27, EdgeInsets padding = const EdgeInsets.fromLTRB(20, 20, 20, 16)}) =>
     Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: white,
+        color: surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
       ),
       child: child,
@@ -214,7 +217,7 @@ Future<T?> panel<T>(BuildContext context, Widget child, {bool dialog = false, bo
       context: context,
       barrierDismissible: dismissible,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: const Color(0x426f8eae),
+      barrierColor: isNight ? const Color(0x7d04091a) : const Color(0x426f8eae),
       transitionDuration: const Duration(milliseconds: 260),
       transitionBuilder: (context, animation, secondary, content) {
         final v = ease.transform(animation.value);
@@ -246,7 +249,7 @@ Future<T?> panel<T>(BuildContext context, Widget child, {bool dialog = false, bo
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: dialog ? 400 : 520),
                 child: Material(
-                  color: white,
+                  color: surface,
                   borderRadius: dialog
                       ? BorderRadius.circular(29)
                       : const BorderRadius.vertical(top: Radius.circular(30)),
@@ -266,10 +269,7 @@ Future<T?> panel<T>(BuildContext context, Widget child, {bool dialog = false, bo
                               child: Container(
                                 width: 42,
                                 height: 4,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xffdae3eb),
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
+                                decoration: BoxDecoration(color: cardLine, borderRadius: BorderRadius.circular(5)),
                               ),
                             ),
                             const SizedBox(height: 19),
@@ -300,8 +300,11 @@ Widget sheetHeader(BuildContext context, String title) => Padding(
 Widget copy(String text) => Text(text, style: type(15, color: muted, height: 1.55));
 Widget warning(String text) => Container(
   padding: const EdgeInsets.all(12),
-  decoration: BoxDecoration(color: const Color(0xfffff2ee), borderRadius: BorderRadius.circular(14)),
-  child: Text(text, style: type(14, color: Tone.rose.foreground)),
+  decoration: BoxDecoration(
+    color: isNight ? const Color(0xff3b2a33) : const Color(0xfffff2ee),
+    borderRadius: BorderRadius.circular(14),
+  ),
+  child: Text(text, style: type(14, color: isNight ? const Color(0xffffa696) : Tone.rose.foreground)),
 );
 const gap = SizedBox(height: 17);
 const roomy = SizedBox(height: 24);

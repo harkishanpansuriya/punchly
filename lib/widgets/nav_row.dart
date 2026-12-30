@@ -43,7 +43,12 @@ class NavRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               child: Text(
                 title,
-                style: type(16, weight: 660, spacing: -.32, color: SkyScope.ink(context, const Color(0xff435e75))),
+                style: type(
+                  16,
+                  weight: 660,
+                  spacing: -.32,
+                  color: SkyScope.ink(context, isNight ? ink : const Color(0xff435e75)),
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -80,8 +85,8 @@ Widget fieldBox(String label, Widget child) => Column(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       height: 54,
       decoration: BoxDecoration(
-        color: const Color(0xfff9fcfe),
-        border: Border.all(color: const Color(0xffdbe5ee), width: 1.4),
+        color: card,
+        border: Border.all(color: cardLine, width: 1.4),
         borderRadius: BorderRadius.circular(15),
       ),
       child: child,

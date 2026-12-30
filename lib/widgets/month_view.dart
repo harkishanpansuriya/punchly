@@ -9,7 +9,7 @@ class MonthView extends StatelessWidget {
   final Report report;
   final ValueChanged<DateTime> jump;
   const MonthView({super.key, required this.report, required this.jump});
-  static const colors = [Color(0xfff4f7f9), Color(0xffe0f7ef), Color(0xffbbefd9), Color(0xff89dcbb)];
+  static List<Color> get colors => [card, const Color(0xffe0f7ef), const Color(0xffbbefd9), const Color(0xff89dcbb)];
   @override
   Widget build(BuildContext context) {
     final r = report, offset = r.start.weekday - 1, now = DateTime.now();
@@ -23,7 +23,7 @@ class MonthView extends StatelessWidget {
           : ratio > 0
           ? 1
           : 0;
-      final fg = level == 3 ? const Color(0xff235849) : ink;
+      final fg = level == 0 ? ink : const Color(0xff133e3d);
       return Press(
         onTap: date.isAfter(now) ? null : () => jump(date),
         label: '${DateFormat('MMMM d').format(date)}, ${hm(d.worked)}',
@@ -102,7 +102,7 @@ class MonthView extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(height: 1, color: line),
+        Divider(height: 1, color: line),
         const SizedBox(height: 16),
         Row(
           children: [

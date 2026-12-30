@@ -10,6 +10,9 @@ import '../data/punch_store.dart';
 import '../theme/daylight.dart';
 import '../utils/report.dart';
 import '../widgets/controls.dart';
+import '../widgets/day_story.dart';
+import '../widgets/news_sheet.dart';
+import '../utils/day_stats.dart';
 import '../widgets/goal_sheet.dart';
 import '../widgets/math_captcha_dialog.dart';
 
@@ -117,10 +120,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     bool retry;
     do {
       retry = false;
-      final picked = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-      );
+      final picked = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['json']);
       if (!mounted || picked == null) return;
       try {
         final raw = utf8.decode(await picked.readAsBytes());
@@ -185,12 +185,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             sheetHeader(ctx, 'Automatic backup'),
             copy(
-              'Punchly updates Download/Punchly/punchly-backup.json when the app starts with saved stamps. Back up now to replace the saved copy with your latest entries.',
+              'Punchly updates Download/Punchly/punchly-backup.json when the app starts and when you leave it after a change. Back up now to replace the saved copy with your latest entries.',
             ),
             gap,
             Container(
               padding: const EdgeInsets.all(19),
-              decoration: BoxDecoration(color: const Color(0xffedfaf5), borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(18)),
               child: Row(
                 children: [
                   glyph('file-json-2', 26, Tone.mint.foreground),
@@ -239,21 +239,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
-          glyph('chevron-right', 17, const Color(0xff98aab9)),
+          glyph('chevron-right', 17, hint),
         ],
       ),
     ),
   );
   Widget group(List<Widget> items) => Container(
     decoration: BoxDecoration(
-      color: white,
+      color: surface,
       borderRadius: BorderRadius.circular(23),
       boxShadow: const [BoxShadow(color: Color(0x0659819e), blurRadius: 15, offset: Offset(0, 3))],
     ),
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
     child: Column(
       children: [
-        for (int i = 0; i < items.length; i++) ...[if (i != 0) const Divider(height: 1, color: line), items[i]],
+        for (int i = 0; i < items.length; i++) ...[if (i != 0) Divider(height: 1, color: line), items[i]],
       ],
     ),
   );
@@ -264,12 +264,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xffe5f4ff), Color(0xfff4f8fc)],
-          stops: [0, .4],
+          colors: isNight ? const [Color(0xff101a30), Color(0xff101a30)] : const [Color(0xffe5f4ff), Color(0xfff4f8fc)],
+          stops: const [0, .4],
         ),
       ),
       child: SafeArea(
@@ -277,7 +277,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: ListenableBuilder(
-              listenable: store,
+              listenable: Listenable.merge([store, nightMode]),
               builder: (context, child) => AbsorbPointer(
                 absorbing: busy,
                 child: Column(
@@ -340,23 +340,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                           ]),
+                          label('Preferences'),
+                          group([
+                            row(
+                              isNight ? 'sun-light' : 'moon',
+                              isNight ? 'Use light theme' : 'Use night theme',
+                              'Change the app appearance',
+                              Tone.lilac,
+                              () {
+                                nightMode.value = !isNight;
+                                store.setNightTheme(isNight);
+                              },
+                            ),
+                            row(
+                              'reel',
+                              'Play a sample day',
+                              'Watch a whole shift in seconds',
+                              Tone.mint,
+                              () => panel<void>(
+                                context,
+                                DayStory(
+                                  stats: computeDayStats(const [], DateTime.now()),
+                                  date: DateTime.now(),
+                                  target: store.targetHours,
+                                ),
+                              ),
+                            ),
+                            row(
+                              'sparkles',
+                              'What’s new',
+                              'See the change list',
+                              Tone.peach,
+                              () => panel<void>(context, const NewsSheet()),
+                            ),
+                          ]),
                           label('Your data'),
                           group([
                             row('history', 'Automatic backup', 'Download/Punchly', Tone.mint, () => run(backup)),
-                            row(
-                              'file-down',
-                              'Export data',
-                              'Share a Punchly JSON file',
-                              Tone.blue,
-                              () => run(export),
-                            ),
-                            row(
-                              'file-up',
-                              'Import data',
-                              'Restore from a JSON backup',
-                              Tone.lilac,
-                              () => run(import),
-                            ),
+                            row('file-down', 'Export data', 'Share a Punchly JSON file', Tone.blue, () => run(export)),
+                            row('file-up', 'Import data', 'Restore from a JSON backup', Tone.lilac, () => run(import)),
                           ]),
                           label('Storage'),
                           group([

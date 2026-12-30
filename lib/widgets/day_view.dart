@@ -6,6 +6,7 @@ import '../models/punch_event.dart';
 import 'controls.dart';
 import 'punch_stub_card.dart';
 import 'day_band.dart';
+import 'valley.dart';
 
 class DayView extends StatelessWidget {
   const DayView({
@@ -20,13 +21,15 @@ class DayView extends StatelessWidget {
     required this.add,
     required this.edit,
     required this.date,
+    required this.onTimecard,
+    required this.onReplay,
   });
   final Widget nav;
   final DayStats stats;
   final bool today;
   final double target;
   final ValueChanged<PunchType> punch;
-  final VoidCallback onToday, onGoal, add;
+  final VoidCallback onToday, onGoal, add, onTimecard, onReplay;
   final ValueChanged<PunchEvent> edit;
   final DateTime date;
 
@@ -37,7 +40,12 @@ class DayView extends StatelessWidget {
         action('Add stamp', add, icon: 'plus', tone: Tone.plain),
       );
     }
-    if (stats.state == DayState.out) return action('Punch in', () => punch(PunchType.punchIn), icon: 'log-in');
+    if (stats.state == DayState.out) {
+      Widget punchIn(Tone tone) => action('Punch in', () => punch(PunchType.punchIn), icon: 'log-in', tone: tone);
+      final finished = stats.ev.isNotEmpty && stats.ev.last.type == PunchType.punchOut;
+      if (!finished) return punchIn(Tone.apricot);
+      return pair(action('Timecard', onTimecard, icon: 'ticket'), punchIn(Tone.plain));
+    }
     final rest = stats.state == DayState.brk;
     return pair(
       rest
@@ -54,15 +62,18 @@ class DayView extends StatelessWidget {
     return Press(
       onTap: onGoal,
       child: Container(
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: line)),
+        margin: const EdgeInsets.only(top: 16),
+        decoration: BoxDecoration(
+          color: card,
+          border: Border.all(color: cardLine),
+          borderRadius: BorderRadius.circular(19),
         ),
-        padding: const EdgeInsets.fromLTRB(3, 21, 3, 14),
+        padding: const EdgeInsets.fromLTRB(15, 14, 15, 12),
         child: Column(
           children: [
             Row(
               children: [
-                if (hit) ...[glyph('circle-check', 17, Tone.mint.foreground), const SizedBox(width: 5)],
+                if (hit) ...[glyph('circle-check', 17, muted), const SizedBox(width: 5)],
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -73,7 +84,7 @@ class DayView extends StatelessWidget {
                           : at != null
                           ? 'Goal at ${clockLabel(at.millisecondsSinceEpoch)}'
                           : 'Daily goal',
-                      style: type(15, weight: 680),
+                      style: type(15, weight: 730),
                     ),
                   ),
                 ),
@@ -85,26 +96,7 @@ class DayView extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                color: const Color(0xffeaf1f6),
-                height: 8,
-                width: double.infinity,
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: (done / limit).clamp(0, 1),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: const Color(0xff73d1ac),
-                      borderRadius: BorderRadius.circular(8),
-                      gradient: hit ? null : const LinearGradient(colors: [Color(0xffffaf6c), Color(0xffff9264)]),
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ),
-            ),
+            GoalTrack(portion: (done / limit).clamp(0, 1), hit: hit),
             const SizedBox(height: 9),
             Row(
               children: [
@@ -148,7 +140,7 @@ class DayView extends StatelessWidget {
             ),
             Text(t.substring(t.length - 3), style: type(12, color: muted, weight: 580)),
             const SizedBox(width: 12),
-            glyph('chevron-right', 16, const Color(0xff98aab9)),
+            glyph('chevron-right', 16, hint),
           ],
         ),
       ),
@@ -158,13 +150,25 @@ class DayView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final full = stats.ev.isNotEmpty;
+    final fraction = stats.worked / (target * hour);
+    final pose = !today || stats.state == DayState.out
+        ? (stats.ev.isEmpty ? Pose.ready : Pose.home)
+        : stats.state == DayState.brk
+        ? Pose.rest
+        : Pose.work;
     return SingleChildScrollView(
       child: Column(
         children: [
           Stack(
             clipBehavior: Clip.none,
             children: [
-              Positioned(left: 0, right: 0, bottom: -19, height: 161, child: const Valley()),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: -16,
+                height: 164,
+                child: Valley(fraction: fraction, pose: pose),
+              ),
               DayHero(stats: stats, today: today, nav: nav),
             ],
           ),
@@ -179,6 +183,8 @@ class DayView extends StatelessWidget {
                     children: [
                       Expanded(child: Text('Time stamps', style: heading(21))),
                       if (full) ...[
+                        round('reel', 'Replay this day', onReplay, size: 34),
+                        const SizedBox(width: 8),
                         round(
                           'chart-column',
                           'Shift breakdown',
@@ -193,7 +199,7 @@ class DayView extends StatelessWidget {
                           height: 35,
                           padding: const EdgeInsets.symmetric(horizontal: 13),
                           decoration: BoxDecoration(
-                            color: const Color(0xffe9f5ff),
+                            color: Tone.blue.background,
                             borderRadius: BorderRadius.circular(24),
                           ),
                           child: Row(
@@ -233,6 +239,10 @@ class DayView extends StatelessWidget {
                           today ? 'Punch in or add an earlier stamp.' : 'Add a stamp to fill in this day.',
                           style: type(14, color: hint),
                         ),
+                        if (today) ...[
+                          const SizedBox(height: 6),
+                          linkButton('Play a sample day', onReplay, icon: 'reel'),
+                        ],
                       ],
                     ),
                   ),
@@ -245,12 +255,52 @@ class DayView extends StatelessWidget {
   }
 }
 
+/// Progress toward the daily goal, marked off in eighths.
+class GoalTrack extends StatelessWidget {
+  const GoalTrack({super.key, required this.portion, required this.hit});
+  final double portion;
+  final bool hit;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: SizedBox(
+      height: 9,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: isNight ? const Color(0xff3a4d6c) : const Color(0xffdfe9f4)),
+          FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: portion,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xff63d5af),
+                gradient: hit ? null : const LinearGradient(colors: [Color(0xffffb739), Color(0xffff5d25)]),
+              ),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < 8; i++) ...[
+                const Spacer(),
+                if (i < 7) SizedBox(width: 2, child: ColoredBox(color: card)),
+              ],
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _Thread extends CustomPainter {
   const _Thread();
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
-      ..color = const Color(0xffcfdee7)
+      ..color = cardLine
       ..strokeWidth = 1.4;
     for (double y = 0; y < size.height; y += 6) {
       canvas.drawLine(Offset(0, y), Offset(0, y + 3), pen);

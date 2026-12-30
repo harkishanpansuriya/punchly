@@ -9,7 +9,10 @@ import '../utils/day_stats.dart';
 import '../utils/report.dart';
 import '../utils/time_format.dart';
 import '../widgets/add_stamp_sheet.dart';
+import '../widgets/day_story.dart';
+import '../widgets/timecard_sheet.dart';
 import '../widgets/controls.dart';
+import '../widgets/day_band.dart';
 import '../widgets/day_view.dart';
 import '../widgets/goal_sheet.dart';
 import '../widgets/living_sky.dart';
@@ -28,26 +31,43 @@ class PunchCardScreen extends StatefulWidget {
 
 class _PunchCardScreenState extends State<PunchCardScreen> {
   PunchView view = PunchView.day;
-  DateTime cursor = DateTime.now(), last = DateTime.now();
-  late final Timer ticker;
+  late DateTime cursor = current, last = current;
+  Timer? ticker;
+  late final AppLifecycleListener lifecycle;
   bool writing = false;
+  int lastMinute = -1;
   PunchStore get store => widget.store;
+  DateTime get current => workDay(store.events);
 
   @override
   void initState() {
     super.initState();
-    ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      final now = DateTime.now(), midnight = !isSameDay(now, last);
-      if (midnight && isSameDay(cursor, last)) cursor = now;
-      final repaint = midnight || (view == PunchView.day ? isSameDay(cursor, now) : last.minute != now.minute);
-      last = now;
-      if (repaint) setState(() {});
-    });
+    // Nothing to redraw while the app is out of sight, so the clock stops there.
+    lifecycle = AppLifecycleListener(onHide: stopClock, onShow: startClock);
+    startClock();
+  }
+
+  void startClock() {
+    stopClock();
+    tick();
+    ticker = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+  }
+
+  void stopClock() => ticker?.cancel();
+
+  void tick() {
+    final now = DateTime.now(), day = current, moved = !isSameDay(day, last);
+    if (moved && isSameDay(cursor, last)) cursor = day;
+    final repaint = moved || (view == PunchView.day ? isSameDay(cursor, day) : lastMinute != now.minute);
+    last = day;
+    lastMinute = now.minute;
+    if (repaint && mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    ticker.cancel();
+    stopClock();
+    lifecycle.dispose();
     super.dispose();
   }
 
@@ -90,7 +110,11 @@ class _PunchCardScreenState extends State<PunchCardScreen> {
   void punch(PunchType kind, {DateTime? at}) => write(() async {
     final e = await store.punch(kind, at: at?.millisecondsSinceEpoch);
     if (!mounted) return;
-    showDay(e.time);
+    showDay(dayOf(e));
+    if (at == null && kind == PunchType.punchOut) {
+      timecard(justPunched: e);
+      return;
+    }
     saved(
       at == null ? ['Punched in', 'Break started', 'Break ended', 'Punched out'][kind.index] : 'Stamp added',
       () async {
@@ -98,9 +122,54 @@ class _PunchCardScreenState extends State<PunchCardScreen> {
       },
     );
   });
+
+  /// The day a stamp is filed under, which for a night shift is the day it began.
+  DateTime dayOf(PunchEvent stamp) =>
+      shiftDays(store.events).values.firstWhere((day) => day.any((e) => e.id == stamp.id)).first.time;
+
+  Future<void> timecard({PunchEvent? justPunched}) async {
+    final day = justPunched == null ? cursor : dayOf(justPunched);
+    final choice = await panel<TimecardChoice>(
+      context,
+      TimecardSheet(
+        stats: computeDayStats(store.events, day),
+        date: day,
+        target: store.targetHours,
+        canUndo: justPunched != null,
+      ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case TimecardChoice.undo:
+        await write(() async {
+          await store.deleteEvent(justPunched!.id);
+          if (mounted) tell(context, 'Punch out undone');
+        });
+      case TimecardChoice.replay:
+        await replay(day);
+      case TimecardChoice.breakdown:
+        await panel<void>(context, DayBand(stats: computeDayStats(store.events, day), date: day));
+      case null:
+        break;
+    }
+  }
+
+  Future<void> replay(DateTime day) =>
+      panel<void>(context, DayStory(stats: computeDayStats(store.events, day), date: day, target: store.targetHours));
+
+  void toggleTheme() {
+    nightMode.value = !isNight;
+    store.setNightTheme(isNight);
+  }
+
   Future<void> editor([PunchEvent? existing]) async {
     HapticFeedback.selectionClick();
-    final result = await showAddStampSheet(context, cursor, existing: existing, events: store.events);
+    final result = await showAddStampSheet(
+      context,
+      isSameDay(cursor, current) ? DateTime.now() : cursor,
+      existing: existing,
+      events: store.events,
+    );
     if (!mounted || result == null) return;
     if (existing == null) {
       punch(result.type, at: result.dateTime);
@@ -111,11 +180,7 @@ class _PunchCardScreenState extends State<PunchCardScreen> {
         final prev = await store.deleteEvent(existing.id);
         if (mounted && prev != null) saved('Stamp deleted', () => store.restoreEvent(prev));
       } else {
-        final prev = await store.updateEvent(
-          existing.id,
-          type: result.type,
-          t: result.dateTime.millisecondsSinceEpoch,
-        );
+        final prev = await store.updateEvent(existing.id, type: result.type, t: result.dateTime.millisecondsSinceEpoch);
         if (mounted && prev != null) {
           showDay(result.dateTime);
           saved('Stamp updated', () async {
@@ -143,13 +208,16 @@ class _PunchCardScreenState extends State<PunchCardScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: store,
+    listenable: Listenable.merge([store, nightMode]),
     builder: (context, child) {
       final now = DateTime.now(), events = store.events;
-      final today = isSameDay(cursor, now), day = view == PunchView.day, week = view == PunchView.week;
+      final today = isSameDay(cursor, current), day = view == PunchView.day, week = view == PunchView.week;
       final stats = computeDayStats(events, cursor);
       final report = day ? null : Report(events, cursor, store.targetHours, week: week);
-      final sky = day ? ShiftSky.of(stats, today: today, target: store.targetHours) : ShiftSky.plain;
+      final shift = day ? ShiftSky.of(stats, today: today, target: store.targetHours) : ShiftSky.plain;
+      final sky = isNight
+          ? ShiftSky(progress: shift.progress, rest: shift.rest, night: 1, history: shift.history)
+          : shift;
       final next = day ? !today : report!.start.isBefore(week ? startOfWeek(now) : firstOf(now));
       final nav = NavRow(
         title: report?.title ?? DateFormat('EEEE, MMM d', 'en_US').format(cursor),
@@ -168,27 +236,36 @@ class _PunchCardScreenState extends State<PunchCardScreen> {
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(23, 10, 21, 10),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: FittedBox(fit: BoxFit.scaleDown, child: Brand()),
+                    Builder(
+                      builder: (context) => Padding(
+                        padding: const EdgeInsets.fromLTRB(23, 10, 21, 10),
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(fit: BoxFit.scaleDown, child: Brand()),
+                              ),
                             ),
-                          ),
-                          if (report != null) ...[
+                            if (report != null) ...[
+                              round(
+                                'share-2',
+                                'Share summary',
+                                () => panel<void>(context, SummarySheet(report)),
+                                color: SkyScope.ink(context, ink),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
                             round(
-                              'share-2',
-                              'Share summary',
-                              () => panel<void>(context, SummarySheet(report)),
-                              color: ink,
+                              isNight ? 'sun-light' : 'moon',
+                              isNight ? 'Use light theme' : 'Use night theme',
+                              toggleTheme,
+                              color: SkyScope.ink(context, ink),
                             ),
                             const SizedBox(width: 8),
+                            round('settings', 'Settings', settings, color: SkyScope.ink(context, ink)),
                           ],
-                          round('settings', 'Settings', settings, color: ink),
-                        ],
+                        ),
                       ),
                     ),
                     Expanded(
@@ -214,11 +291,13 @@ class _PunchCardScreenState extends State<PunchCardScreen> {
                                   today: today,
                                   target: store.targetHours,
                                   punch: punch,
-                                  onToday: () => showDay(now),
+                                  onToday: () => showDay(current),
                                   onGoal: goal,
                                   add: editor,
                                   edit: editor,
                                   date: cursor,
+                                  onTimecard: timecard,
+                                  onReplay: () => replay(cursor),
                                 )
                               : HistoryView(report: report, nav: nav, jump: showDay),
                         ),
@@ -228,7 +307,7 @@ class _PunchCardScreenState extends State<PunchCardScreen> {
                       value: view,
                       onChanged: (v) => setState(() {
                         view = v;
-                        cursor = DateTime.now();
+                        cursor = current;
                       }),
                     ),
                   ],

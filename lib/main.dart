@@ -14,13 +14,39 @@ void main() {
   runApp(const PunchlyApp());
 }
 
-class PunchlyApp extends StatelessWidget {
+class PunchlyApp extends StatefulWidget {
   const PunchlyApp({super.key});
+  @override
+  State<PunchlyApp> createState() => _PunchlyAppState();
+}
+
+class _PunchlyAppState extends State<PunchlyApp> {
+  @override
+  void initState() {
+    super.initState();
+    nightMode.addListener(repaint);
+  }
+
+  @override
+  void dispose() {
+    nightMode.removeListener(repaint);
+    super.dispose();
+  }
+
+  /// Palette colors are read directly, so every element has to build again, keeping its state.
+  void repaint() {
+    void visit(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(visit);
+    }
+
+    visit(context as Element);
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Punchly',
     debugShowCheckedModeBanner: false,
-    themeMode: ThemeMode.light,
     theme: daylight,
     builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
       value: bars.copyWith(
@@ -43,6 +69,28 @@ class _AppBootstrap extends StatefulWidget {
 
 class _AppBootstrapState extends State<_AppBootstrap> {
   PunchStore? _store;
+  AppLifecycleListener? _lifecycle;
+  bool _changed = false;
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  /// One write when the app is left, instead of one per tap.
+  Future<void> _backUp() async {
+    final store = _store;
+    if (store == null || !_changed) return;
+    _changed = false;
+    try {
+      await initAutoBackup();
+      await writeAutoBackup(store.events, store.targetHours);
+    } catch (e) {
+      _changed = true;
+      debugPrint('Automatic backup unavailable: $e');
+    }
+  }
 
   @override
   void initState() {
@@ -54,7 +102,11 @@ class _AppBootstrapState extends State<_AppBootstrap> {
     await Hive.initFlutter();
     final store = await PunchStore.open();
     if (!mounted) return;
+    nightMode.value = store.nightTheme;
     setState(() => _store = store);
+
+    store.addListener(() => _changed = true);
+    _lifecycle = AppLifecycleListener(onHide: _backUp);
 
     // Fire-and-forget: silently skipped if there's nothing to back up yet.
     try {

@@ -27,7 +27,7 @@ class _GoalSheetState extends State<GoalSheet> {
         Container(
           height: 110,
           padding: const EdgeInsets.symmetric(horizontal: 17),
-          decoration: BoxDecoration(color: const Color(0xffedf8ff), borderRadius: BorderRadius.circular(23)),
+          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(23)),
           child: Row(
             children: [
               round(
