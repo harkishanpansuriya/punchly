@@ -23,7 +23,7 @@ class DayBand extends StatelessWidget {
         parts.add(
           Expanded(
             flex: s.start - previous,
-            child: const ColoredBox(color: line),
+            child: ColoredBox(color: line),
           ),
         );
       }
@@ -61,7 +61,7 @@ class DayBand extends StatelessWidget {
               ],
             ),
           ),
-        const Divider(height: 25, color: line),
+        Divider(height: 25, color: line),
         for (final p in segments)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),

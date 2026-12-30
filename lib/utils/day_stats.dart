@@ -30,14 +30,39 @@ class DayStats {
   });
 }
 
-List<PunchEvent> eventsForDay(List<PunchEvent> all, DateTime d) {
-  final list = all.where((e) => isSameDay(e.time, d)).toList()
-    ..sort((a, b) => a.t.compareTo(b.t));
-  return list;
+/// An open shift older than this counts as a forgotten punch-out.
+const longestShift = Duration(hours: 16);
+
+/// Stamps grouped by the day their shift began, so a night shift stays in one piece.
+Map<String, List<PunchEvent>> shiftDays(List<PunchEvent> all) {
+  final days = <String, List<PunchEvent>>{};
+  PunchEvent? start;
+  for (final e in [...all]..sort((a, b) => a.t.compareTo(b.t))) {
+    if (e.type == PunchType.punchIn) start = e;
+    final inShift = start != null && e.t - start.t <= longestShift.inMilliseconds;
+    (days[dayKey((inShift ? start : e).time)] ??= []).add(e);
+    if (e.type == PunchType.punchOut) start = null;
+  }
+  return days;
 }
 
-DayStats computeDayStats(List<PunchEvent> all, DateTime d) {
-  final ev = eventsForDay(all, d);
+/// The day being worked now: yesterday while a night shift is still running, otherwise today.
+DateTime workDay(List<PunchEvent> all, [DateTime? at]) {
+  final now = at ?? DateTime.now();
+  PunchEvent? start;
+  for (final e in [...all]..sort((a, b) => a.t.compareTo(b.t))) {
+    if (e.type == PunchType.punchIn) start = e;
+    if (e.type == PunchType.punchOut) start = null;
+  }
+  final running = start != null && now.millisecondsSinceEpoch - start.t <= longestShift.inMilliseconds;
+  return running ? start.time : now;
+}
+
+DayStats computeDayStats(List<PunchEvent> all, DateTime d) =>
+    statsFor(shiftDays(all)[dayKey(d)] ?? [], d, live: workDay(all));
+
+/// Totals for one day's stamps. [live] is the day whose open shift is still counting.
+DayStats statsFor(List<PunchEvent> ev, DateTime d, {required DateTime live}) {
   var worked = 0, brk = 0;
   // Work only ever accrues inside an active shift (between a punch-in and
   // the next punch-out). Break time can accrue even without one (e.g. a
@@ -90,7 +115,7 @@ DayStats computeDayStats(List<PunchEvent> all, DateTime d) {
   }
 
   final isOpen = shiftActive || onBreak;
-  if (isOpen && isSameDay(d, DateTime.now())) {
+  if (isOpen && (isSameDay(d, DateTime.now()) || isSameDay(d, live))) {
     closeOpen(DateTime.now().millisecondsSinceEpoch);
   }
 

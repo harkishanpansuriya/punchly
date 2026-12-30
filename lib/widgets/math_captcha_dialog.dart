@@ -60,7 +60,7 @@ class _GuardState extends State<_Guard> {
         controller: controller,
         keyboardType: TextInputType.number,
         decoration: const InputDecoration(hintText: 'Answer'),
-        onSubmitted: (_) => confirm,
+        onSubmitted: (_) => confirm(),
       ),
       if (error) ...[gap, warning('That sum doesn’t match. Try this one.')],
       roomy,

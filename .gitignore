@@ -65,3 +65,6 @@ key.properties
 *.jks
 *.keystore
 .env
+
+# Symbols for reading crash reports from release builds
+/symbols/

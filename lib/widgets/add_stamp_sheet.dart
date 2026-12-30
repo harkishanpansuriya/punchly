@@ -85,8 +85,8 @@ class _StampEditorState extends State<_StampEditor> {
         height: 51,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: selected ? k.tone.background : white,
-          border: Border.all(color: selected ? c : const Color(0xffdce5ec)),
+          color: selected ? k.tone.background : surface,
+          border: Border.all(color: selected ? c : cardLine),
           borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.centerLeft,
@@ -155,8 +155,7 @@ class _StampEditorState extends State<_StampEditor> {
                     style: type(16, weight: 590),
                     textAlign: TextAlign.center,
                     decoration: const InputDecoration.collapsed(hintText: '00', filled: false),
-                    onTap: () =>
-                        seconds.selection = TextSelection(baseOffset: 0, extentOffset: seconds.text.length),
+                    onTap: () => seconds.selection = TextSelection(baseOffset: 0, extentOffset: seconds.text.length),
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
                   ),
                 ),

@@ -46,13 +46,13 @@ class ShiftSky {
     history: lerpDouble(a.history, b.history, t)!,
   );
 
-  double get _dawn => (1 - progress / .15).clamp(0, 1);
+  double get dawn => (1 - progress / .15).clamp(0, 1);
 
   /// Golden light, building over the last third of the shift.
   double get dusk => ((progress - .65) / .35).clamp(0, 1);
 
   /// Warm tint on the hills: a touch at dawn, full at sunset.
-  double get warmth => math.max(_dawn * .35, dusk);
+  double get warmth => math.max(dawn * .35, dusk);
 
   @override
   bool operator ==(Object other) =>
@@ -136,13 +136,20 @@ class _Backdrop {
         );
 }
 
-const _dawnSky = _Backdrop([Color(0xffdde6ff), Color(0xfffff0ea), Color(0xffffdcc2), white], [0, 235, 338, 414]);
-const _daySky = _Backdrop([Color(0xffd9efff), Color(0xfff1faff), Color(0xfffff6e4), white], [0, 228, 329, 414]);
-const _duskSky = _Backdrop([Color(0xffffd9c2), Color(0xffffeed2), Color(0xffffd299), white], [0, 250, 338, 414]);
-const _breakSky = _Backdrop([Color(0xffe8e6ff), Color(0xfff3f1ff), Color(0xfffff2dc), white], [0, 245, 338, 414]);
-const _plainSky = _Backdrop([Color(0xffdef2ff), Color(0xfff2faff), Color(0xfff6fafc), white], [0, 270, 456, 473]);
+// The last color meets the sheet, so it follows the theme.
+_Backdrop _dawnSky() =>
+    _Backdrop([const Color(0xffdde6ff), const Color(0xfffff0ea), const Color(0xffffdcc2), surface], [0, 235, 338, 414]);
+_Backdrop _daySky() =>
+    _Backdrop([const Color(0xffabdfff), const Color(0xffeaf7ff), const Color(0xfffff8ea), surface], [0, 228, 329, 414]);
+_Backdrop _duskSky() =>
+    _Backdrop([const Color(0xffffd9c2), const Color(0xffffeed2), const Color(0xffffd299), surface], [0, 250, 338, 414]);
+_Backdrop _breakSky() =>
+    _Backdrop([const Color(0xffe8e6ff), const Color(0xfff3f1ff), const Color(0xfffff2dc), surface], [0, 245, 338, 414]);
+_Backdrop _plainSky() =>
+    _Backdrop([const Color(0xffdef2ff), const Color(0xfff2faff), const Color(0xfff6fafc), surface], [0, 270, 456, 473]);
 // Stays dark until well behind the paper, so light text never meets a white backdrop.
-const _nightSky = _Backdrop([Color(0xff1d2850), Color(0xff3a4577), Color(0xff6b6a9d), white], [0, 235, 400, 480]);
+_Backdrop _nightSky() =>
+    _Backdrop([const Color(0xff1d2850), const Color(0xff3a4577), const Color(0xff6b6a9d), surface], [0, 235, 400, 480]);
 
 class _SkyPainter extends CustomPainter {
   const _SkyPainter(this.sky, this.inset);
@@ -160,12 +167,12 @@ class _SkyPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final backdrop = _daySky
-        .mix(_dawnSky, sky._dawn)
-        .mix(_duskSky, sky.dusk)
-        .mix(_breakSky, sky.rest * .85)
-        .mix(_nightSky, sky.night)
-        .mix(_plainSky, sky.history);
+    final backdrop = _daySky()
+        .mix(_dawnSky(), sky.dawn)
+        .mix(_duskSky(), sky.dusk)
+        .mix(_breakSky(), sky.rest * .85)
+        .mix(_plainSky(), sky.history)
+        .mix(_nightSky(), sky.night);
     final area = Offset.zero & size;
     canvas.drawRect(
       area,
@@ -179,7 +186,7 @@ class _SkyPainter extends CustomPainter {
           ],
         ).createShader(area),
     );
-    final glow = sky.night * (1 - sky.history);
+    final glow = sky.night;
     if (glow == 0) return;
     for (final (x, y, radius, alpha) in _stars) {
       canvas.drawCircle(
@@ -192,69 +199,4 @@ class _SkyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SkyPainter old) => old.sky != sky || old.inset != inset;
-}
-
-/// Sun and moon, in the valley artwork's own 420 x 185 space. Drawn behind the hills.
-class CelestialPainter extends CustomPainter {
-  const CelestialPainter(this.sky);
-  final ShiftSky sky;
-
-  static const artwork = Size(420, 185);
-
-  /// Center of the sun: a low arc from the left ridge to the right one.
-  static Offset sunAt(double progress) => progress < 0
-      ? Offset(94, 94 - progress * 400)
-      : Offset(94 + 224 * progress, 94 - 30 * math.sin(math.pi * progress));
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / artwork.width, sy = size.height / artwork.height, unit = math.min(sx, sy);
-    Offset place(Offset p) => Offset(p.dx * sx, p.dy * sy);
-
-    if (sky.night < 1) {
-      final center = place(sunAt(sky.progress) + Offset(0, 80 * sky.night));
-      final scale = unit * lerpDouble(.71, .86, sky.dusk)!;
-      final halo = 1 - .45 * sky.rest;
-      void disc(double radius, Color color, double alpha) =>
-          canvas.drawCircle(center, radius * scale, Paint()..color = color.withValues(alpha: alpha));
-      disc(91, const Color(0xfffff3b0), .23 * halo);
-      disc(66, const Color(0xffffeb98), .28 * halo);
-      disc(45, Color.lerp(const Color(0xffffce65), const Color(0xffffab5e), sky.dusk)!, 1);
-    }
-    if (sky.night > 0) {
-      final center = place(Offset(94, 140 - 84 * sky.night)), radius = 19 * unit;
-      canvas.drawCircle(center, radius * 1.9, Paint()..color = const Color(0xffdfe3ff).withValues(alpha: .1 * sky.night));
-      canvas.drawPath(
-        Path.combine(
-          PathOperation.difference,
-          Path()..addOval(Rect.fromCircle(center: center, radius: radius)),
-          Path()..addOval(Rect.fromCircle(center: center + Offset(radius * .5, -radius * .28), radius: radius * .86)),
-        ),
-        Paint()..color = const Color(0xfffff3cf),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(CelestialPainter old) => old.sky != sky;
-}
-
-/// Lamplight in the two cottage windows. Drawn over the darkened hills.
-class WindowLightPainter extends CustomPainter {
-  const WindowLightPainter(this.glow);
-  final double glow;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (glow == 0) return;
-    canvas.scale(size.width / CelestialPainter.artwork.width, size.height / CelestialPainter.artwork.height);
-    for (final x in const [290.5, 298.0]) {
-      final pane = Rect.fromLTWH(x, 120.6, 4, 4.8);
-      canvas.drawCircle(pane.center, 8, Paint()..color = const Color(0xffffd98a).withValues(alpha: .22 * glow));
-      canvas.drawRect(pane, Paint()..color = const Color(0xffffdf8e).withValues(alpha: glow));
-    }
-  }
-
-  @override
-  bool shouldRepaint(WindowLightPainter old) => old.glow != glow;
 }

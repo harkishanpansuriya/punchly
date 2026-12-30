@@ -31,10 +31,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
-
   # Local storage - fast, pure-Dart key-value store (fork of hive, maintained for current Flutter/Dart)
   hive_ce: ^2.11.0
   hive_ce_flutter: ^2.3.0

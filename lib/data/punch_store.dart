@@ -11,6 +11,7 @@ class PunchStore extends ChangeNotifier {
   static const eventsKey = 'events';
   static const targetHoursKey = 'targetHours';
   static const defaultTargetHours = 8.0;
+  static const nightKey = 'nightTheme';
 
   final Box _box;
   List<PunchEvent> _events = [];
@@ -18,6 +19,13 @@ class PunchStore extends ChangeNotifier {
   List<PunchEvent> get events => List.unmodifiable(_events);
 
   double get targetHours => (_box.get(targetHoursKey, defaultValue: defaultTargetHours) as num).toDouble();
+
+  bool get nightTheme => _box.get(nightKey, defaultValue: false) as bool;
+
+  Future<void> setNightTheme(bool night) async {
+    await _box.put(nightKey, night);
+    notifyListeners();
+  }
 
   static Future<PunchStore> open() async {
     final box = await Hive.openBox(boxName);
@@ -30,9 +38,7 @@ class PunchStore extends ChangeNotifier {
 
   void _loadFromBox() {
     final raw = _box.get(eventsKey, defaultValue: <dynamic>[]) as List;
-    _events = raw
-        .map((e) => PunchEvent.fromMap(Map<dynamic, dynamic>.from(e as Map)))
-        .toList()
+    _events = raw.map((e) => PunchEvent.fromMap(Map<dynamic, dynamic>.from(e as Map))).toList()
       ..sort((a, b) => a.t.compareTo(b.t));
   }
 

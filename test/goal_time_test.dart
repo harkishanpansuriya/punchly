@@ -35,9 +35,12 @@ void main() {
     expect(at(_day(two.add(const Duration(seconds: 1)), worked: 270)), DateTime(2026, 6, 15, 17, 31));
   });
 
-  test('no goal time when punched out, already reached, or past midnight', () {
+  test('no goal time when punched out, or already reached', () {
     expect(at(_day(two, worked: 270, state: DayState.out)), isNull);
     expect(at(_day(two, worked: 480)), isNull);
-    expect(at(_day(DateTime(2026, 6, 15, 20), worked: 60)), isNull);
+  });
+
+  test('a night shift keeps its goal time past midnight', () {
+    expect(at(_day(DateTime(2026, 6, 15, 20), worked: 60)), DateTime(2026, 6, 16, 3));
   });
 }
